@@ -14,7 +14,7 @@ import type { SQL } from "../storage"
 import { PartTable, SessionTable } from "./session.sql"
 import { ProjectTable } from "../project/project.sql"
 import { Storage } from "@/storage"
-import { Log } from "../util"
+import { Log, Filesystem } from "../util"
 import { updateSchema } from "../util/update-schema"
 import { MessageV2 } from "./message-v2"
 import { Instance } from "../project/instance"
@@ -715,7 +715,10 @@ export function* list(input?: {
   }
   if (!Flag.OPENCODE_EXPERIMENTAL_WORKSPACES) {
     if (input?.directory) {
-      conditions.push(eq(SessionTable.directory, input.directory))
+      const directory = Filesystem.normalizePath(input.directory)
+      if (project.id !== ProjectID.global || directory !== Filesystem.normalizePath("/")) {
+        conditions.push(eq(SessionTable.directory, directory))
+      }
     }
   }
   if (input?.roots) {
@@ -756,7 +759,7 @@ export function* listGlobal(input?: {
   const conditions: SQL[] = []
 
   if (input?.directory) {
-    conditions.push(eq(SessionTable.directory, input.directory))
+    conditions.push(eq(SessionTable.directory, Filesystem.normalizePath(input.directory)))
   }
   if (input?.roots) {
     conditions.push(isNull(SessionTable.parent_id))

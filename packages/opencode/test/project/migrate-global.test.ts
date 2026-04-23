@@ -44,6 +44,11 @@ function seed(opts: { id: SessionID; dir: string; project: ProjectID }) {
   )
 }
 
+function withTrailingSlash(dir: string) {
+  if (dir.endsWith("/") || dir.endsWith("\\")) return dir
+  return `${dir}/`
+}
+
 function ensureGlobal() {
   Database.use((db) =>
     db
@@ -104,6 +109,23 @@ describe("migrateFromGlobal", () => {
 
     // 4. Call fromDirectory again — project row already exists,
     //    so the current code skips migration entirely. This is the bug.
+    await run((svc) => svc.fromDirectory(tmp.path))
+
+    const row = Database.use((db) => db.select().from(SessionTable).where(eq(SessionTable.id, id)).get())
+    expect(row).toBeDefined()
+    expect(row!.project_id).toBe(project.id)
+  })
+
+  test("migrates global sessions when directory has equivalent trailing separator", async () => {
+    await using tmp = await tmpdir({ git: true })
+    const { project } = await run((svc) => svc.fromDirectory(tmp.path))
+    expect(project.id).not.toBe(ProjectID.global)
+
+    ensureGlobal()
+
+    const id = uid()
+    seed({ id, dir: withTrailingSlash(tmp.path), project: ProjectID.global })
+
     await run((svc) => svc.fromDirectory(tmp.path))
 
     const row = Database.use((db) => db.select().from(SessionTable).where(eq(SessionTable.id, id)).get())

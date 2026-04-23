@@ -23,6 +23,35 @@ afterEach(async () => {
 })
 
 describe("session.list", () => {
+  test("lists global root sessions across non-git directories", async () => {
+    await using first = await tmpdir()
+    await using second = await tmpdir()
+
+    const firstSession = await Instance.provide({
+      directory: first.path,
+      fn: async () => svc.create({ title: "first-global" }),
+    })
+    const secondSession = await Instance.provide({
+      directory: second.path,
+      fn: async () => svc.create({ title: "second-global" }),
+    })
+
+    await Instance.provide({
+      directory: first.path,
+      fn: async () => {
+        const rootSessions = [...svc.list({ directory: "/", roots: true, limit: 200 })]
+        const rootIds = rootSessions.map((s) => s.id)
+        expect(rootIds).toContain(firstSession.id)
+        expect(rootIds).toContain(secondSession.id)
+
+        const scoped = [...svc.list({ directory: first.path, roots: true, limit: 200 })]
+        const scopedIds = scoped.map((s) => s.id)
+        expect(scopedIds).toContain(firstSession.id)
+        expect(scopedIds).not.toContain(secondSession.id)
+      },
+    })
+  })
+
   test("filters by directory", async () => {
     await using tmp = await tmpdir({ git: true })
     await Instance.provide({

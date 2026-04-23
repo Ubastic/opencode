@@ -19,6 +19,7 @@ function DirectoryDataProvider(props: ParentProps<{ directory: string }>) {
   createEffect(() => {
     const next = sync.data.path.directory
     if (!next || next === props.directory) return
+    if (props.directory === "/") return
     const path = location.pathname.slice(slug().length + 1)
     navigate(`/${base64Encode(next)}${path}${location.search}${location.hash}`, { replace: true })
   })

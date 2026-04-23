@@ -14,7 +14,8 @@ import {
 } from "solid-js"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { useLocation, useNavigate, useParams } from "@solidjs/router"
-import { useLayout, LocalProject } from "@/context/layout"
+import { useLayout, LocalProject, getAvatarColors } from "@/context/layout"
+import { Avatar } from "@opencode-ai/ui/avatar"
 import { useGlobalSync } from "@/context/global-sync"
 import { Persist, persisted } from "@/utils/persist"
 import { base64Encode } from "@opencode-ai/shared/util/encode"
@@ -133,6 +134,9 @@ export default function Layout(props: ParentProps) {
     if (!slug) return { slug, dir: "" }
     const dir = decode64(slug)
     if (!dir) return { slug, dir: "" }
+    if (workspaceKey(dir) === "/") {
+      return { slug, dir: "/" }
+    }
     const store = globalSync.peek(dir, { bootstrap: false })
     return {
       slug,
@@ -558,6 +562,15 @@ export default function Layout(props: ParentProps) {
     const directory = currentDir()
     if (!directory) return
     const key = workspaceKey(directory)
+
+    if (key === "/") {
+      return {
+        id: "global",
+        name: "Global Sessions",
+        worktree: "/",
+        expanded: true,
+      } as unknown as LocalProject
+    }
 
     const projects = layout.projects.list()
 
@@ -2352,6 +2365,30 @@ export default function Layout(props: ParentProps) {
       onOpenSettings={openSettings}
       helpLabel={() => language.t("sidebar.help")}
       onOpenHelp={() => platform.openLink("https://opencode.ai/desktop-feedback")}
+      renderGlobalProject={() => (
+        <Tooltip placement={mobile ? "bottom" : "right"} value="Global Sessions">
+          <button
+            type="button"
+            onClick={() => navigateToProject("/")}
+            classList={{
+              "flex items-center justify-center size-10 p-1 rounded-lg overflow-hidden transition-colors cursor-default": true,
+              "bg-transparent border-2 border-icon-strong-base hover:bg-surface-base-hover":
+                workspaceKey(currentDir() ?? "") === "/",
+              "bg-transparent border border-transparent hover:bg-surface-base-hover hover:border-border-weak-base":
+                workspaceKey(currentDir() ?? "") !== "/",
+            }}
+            aria-label="Global Sessions"
+            data-action="project-switch"
+            data-project="Lw"
+          >
+            <div class="relative size-8 shrink-0 rounded">
+              <div class="size-full rounded overflow-clip">
+                <Avatar fallback="G" {...getAvatarColors("purple")} class="size-full rounded" />
+              </div>
+            </div>
+          </button>
+        </Tooltip>
+      )}
       renderPanel={() =>
         mobile ? <SidebarPanel project={currentProject} mobile /> : <SidebarPanel project={currentProject} merged />
       }

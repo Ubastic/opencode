@@ -1,5 +1,5 @@
 import z from "zod"
-import { and, Database, eq } from "../storage"
+import { Database, eq, inArray } from "../storage"
 import { ProjectTable } from "./project.sql"
 import { SessionTable } from "../session/session.sql"
 import { Log } from "../util"
@@ -314,13 +314,36 @@ export const layer: Layer.Layer<
       )
 
       if (data.id !== ProjectID.global) {
-        yield* db((d) =>
+        const worktree = AppFileSystem.normalizePath(data.worktree)
+        const ids = yield* db((d) =>
           d
-            .update(SessionTable)
-            .set({ project_id: data.id })
-            .where(and(eq(SessionTable.project_id, ProjectID.global), eq(SessionTable.directory, data.worktree)))
-            .run(),
+            .select({ id: SessionTable.id, directory: SessionTable.directory })
+            .from(SessionTable)
+            .where(eq(SessionTable.project_id, ProjectID.global))
+            .all()
+            .filter((row) => row.directory.length > 0)
+            .filter((row) => AppFileSystem.normalizePath(row.directory) === worktree)
+            .map((row) => row.id),
         )
+
+        if (ids.length > 0) {
+          const chunkSize = 500
+          const chunks = Array.from({ length: Math.ceil(ids.length / chunkSize) }, (_, index) =>
+            ids.slice(index * chunkSize, (index + 1) * chunkSize),
+          )
+          yield* Effect.forEach(
+            chunks,
+            (chunk) =>
+              db((d) =>
+                d
+                  .update(SessionTable)
+                  .set({ project_id: data.id })
+                  .where(inArray(SessionTable.id, chunk))
+                  .run(),
+              ),
+            { concurrency: 1 },
+          )
+        }
       }
 
       yield* emitUpdated(result)

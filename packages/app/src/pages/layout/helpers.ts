@@ -9,9 +9,11 @@ type SessionStore = {
 export const workspaceKey = (directory: string) => {
   const value = directory.replaceAll("\\", "/")
   const drive = value.match(/^([A-Za-z]:)\/+$/)
-  if (drive) return `${drive[1]}/`
+  if (drive) return `${drive[1].toLowerCase()}/`
   if (/^\/+$/i.test(value)) return "/"
-  return value.replace(/\/+$/, "")
+  const trimmed = value.replace(/\/+$/, "")
+  if (/^[A-Za-z]:\//.test(trimmed)) return trimmed.toLowerCase()
+  return trimmed
 }
 
 function sortSessions(now: number) {
@@ -28,16 +30,22 @@ function sortSessions(now: number) {
   }
 }
 
-const isRootVisibleSession = (session: Session, directory: string) =>
-  workspaceKey(session.directory) === workspaceKey(directory) && !session.parentID && !session.time?.archived
+const isRootVisibleSession = (session: Session, directory: string) => {
+  if (session.parentID || session.time?.archived) return false
+  if (workspaceKey(directory) === "/") return true
+  return workspaceKey(session.directory) === workspaceKey(directory)
+}
 
-export const roots = (store: SessionStore) =>
-  (store.session ?? []).filter((session) => isRootVisibleSession(session, store.path.directory))
+export const roots = (store: SessionStore, directoryOverride?: string) =>
+  (store.session ?? []).filter((session) =>
+    isRootVisibleSession(session, directoryOverride ?? store.path.directory),
+  )
 
-export const sortedRootSessions = (store: SessionStore, now: number) => roots(store).sort(sortSessions(now))
+export const sortedRootSessions = (store: SessionStore, now: number, directoryOverride?: string) =>
+  roots(store, directoryOverride).sort(sortSessions(now))
 
-export const latestRootSession = (stores: SessionStore[], now: number) =>
-  stores.flatMap(roots).sort(sortSessions(now))[0]
+export const latestRootSession = (stores: SessionStore[], now: number, directoryOverride?: string) =>
+  stores.flatMap((store) => roots(store, directoryOverride)).sort(sortSessions(now))[0]
 
 export function hasProjectPermissions<T>(
   request: Record<string, T[] | undefined> | undefined,

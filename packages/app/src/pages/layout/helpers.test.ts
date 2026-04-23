@@ -105,15 +105,20 @@ describe("layout deep links", () => {
 describe("layout workspace helpers", () => {
   test("normalizes trailing slash in workspace key", () => {
     expect(workspaceKey("/tmp/demo///")).toBe("/tmp/demo")
-    expect(workspaceKey("C:\\tmp\\demo\\\\")).toBe("C:/tmp/demo")
+    expect(workspaceKey("C:\\tmp\\demo\\\\")).toBe("c:/tmp/demo")
   })
 
   test("preserves posix and drive roots in workspace key", () => {
     expect(workspaceKey("/")).toBe("/")
     expect(workspaceKey("///")).toBe("/")
-    expect(workspaceKey("C:\\")).toBe("C:/")
-    expect(workspaceKey("C://")).toBe("C:/")
-    expect(workspaceKey("C:///")).toBe("C:/")
+    expect(workspaceKey("C:\\")).toBe("c:/")
+    expect(workspaceKey("C://")).toBe("c:/")
+    expect(workspaceKey("C:///")).toBe("c:/")
+  })
+
+  test("normalizes windows drive path casing", () => {
+    expect(workspaceKey("C:\\TMP\\Demo")).toBe("c:/tmp/demo")
+    expect(workspaceKey("c:/tmp/demo")).toBe("c:/tmp/demo")
   })
 
   test("keeps local first while preserving known order", () => {
